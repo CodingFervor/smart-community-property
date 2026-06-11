@@ -3,6 +3,8 @@ package main
 import (
 	"log"
 	"github.com/gin-gonic/gin"
+
+	"github.com/CodingFervor/smart-community-property/internal/database"
 )
 
 func main() {
@@ -58,5 +60,22 @@ func main() {
 
 	r.GET("/health", func(c *gin.Context) { c.JSON(200, gin.H{"status": "ok"}) })
 	log.Println("Smart Community starting on :8080")
-	r.Run(":8080")
+	addr := ":" + strconv.Itoa(8080)
+	srv := &http.Server{Addr: addr, Handler: r}
+	go func() {
+		logger.Info("server listening", "port", 8080)
+		if err := srv.ListenAndServe(); err != nil && err != http.ErrServerClosed {
+			logger.Error("server error", "error", err)
+		}
+	}()
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+	<-quit
+	logger.Info("shutting down...")
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	if err := srv.Shutdown(ctx); err != nil {
+		logger.Error("forced shutdown", "error", err)
+	}
+	logger.Info("server exited")
 }
